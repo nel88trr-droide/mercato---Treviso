@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070b12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mercato Treviso">
+  <title>Mercato Ortofrutticolo - Treviso</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'DM Sans','Segoe UI', sans-serif; background: #070b12; color: #e2e8f0; width: 100vw; height: 100vh; overflow: hidden; }
+    html, body, #root { width: 100%; height: 100%; position: fixed; top: 0; left: 0; }
+    #root { display: flex; flex-direction: column; }
+    input, select, button { font-family: inherit; -webkit-appearance: none; appearance: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const { useState, useRef, useEffect } = React;
+    const TURNI = {
+      MI:{ label:"Mattina Invernale", start:"04:30", end:"11:30", color:"#f59e0b", bg:"#f59e0b18", icon:"🌅" },
+      ME:{ label:"Mattina Estiva", start:"04:00", end:"11:00", color:"#fb923c", bg:"#fb923c18", icon:"☀️" },
+      N: { label:"Notte", start:"23:00", end:"04:30", color:"#818cf8", bg:"#6366f118", icon:"🌙" },
+    };
+    const SLOTS = { N: ["23:00","00:00","01:00","02:00","03:00","04:00","04:30"] };
+    const MANSIONI = {
+      mag:{label:"Magazziniere", icon:"📦", color:"#f59e0b"},
+      mul:{label:"Mulettista", icon:"🚜", color:"#3b82f6"},
+      car:{label:"Addetto al Carico", icon:"🔄", color:"#10b981"},
+      pal:{label:"Palettizzazione", icon:"🏗️", color:"#d946ef"},
+      pul:{label:"Pulizie", icon:"🧹", color:"#ec4899"},
+    };
+    const LEAVE_TYPES = {
+      ferie:{label:"Ferie", color:"#10b981", bg:"#10b98120"},
+      permesso:{label:"Permesso", color:"#f97316", bg:"#f9731620"},
+      malattia:{label:"Malattia", color:"#ef4444", bg:"#ef444420"},
+    };
+    const MONTHS=["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
+    const INIT_ZONES = [
+      {id:203,nome:"Piazzale Bianco",tipo:"piazzale",style:{color:"#1e293b",stroke:"#cbd5e1",tc:"#e2e8f0"},maxPersone:3},
+      {id:101,nome:"Eurofrutta",tipo:"stand_bianco",maxPersone:2},
+      {id:102,nome:"Fresco",tipo:"stand_bianco",maxPersone:2},
+      {id:301,nome:"Zona Pulizie",tipo:"zona_extra",style:{color:"#7c3aed",stroke:"#a78bfa",tc:"#ddd6fe"},maxPersone:2},
+      {id:302,nome:"Zona Casse",tipo:"zona_extra",style:{color:"#dc2626",stroke:"#ef4444",tc:"#fca5a5"},maxPersone:3},
+      {id:3,nome:"Forato S.p.a.",tipo:"top_sx",maxPersone:1},{id:2,nome:"DUEBI S.r.l.",tipo:"top_sx",maxPersone:1},{id:1,nome:"SOM Treviso",tipo:"top_sx",maxPersone:1},
+      {id:26,nome:"Direzione NE Mercati",tipo:"centro",maxPersone:2},{id:25,nome:"Uffici Stiore",tipo:"centro",maxPersone:2},{id:24,nome:"Stiore Pack",tipo:"centro",maxPersone:2},
+      {id:23,nome:"L'Ortolana",tipo:"top_dx",maxPersone:1},{id:22,nome:"La Fenice S.r.l.",tipo:"top_dx",maxPersone:1},{id:21,nome:"SOM Treviso (21)",tipo:"top_dx",maxPersone:1},{id:20,nome:"Ortofr. Sile",tipo:"top_dx",maxPersone:1},{id:19,nome:"Agricola Lusia",tipo:"top_dx",maxPersone:1},
+      {id:205,nome:"Pallet. SX",tipo:"piazzale_mid",style:{color:"#3b0764",stroke:"#a855f7",tc:"#c4b5fd"},maxPersone:2},
+      {id:204,nome:"Verde 1",tipo:"piazzale_mid",style:{color:"#14532d",stroke:"#22c55e",tc:"#86efac"},maxPersone:2},
+      {id:208,nome:"Ex Pensilina",tipo:"piazzale_mid",style:{color:"#14532d",stroke:"#4ade80",tc:"#bbf7d0"},maxPersone:2},
+      {id:207,nome:"Verde 2",tipo:"piazzale_mid",style:{color:"#14532d",stroke:"#22c55e",tc:"#86efac"},maxPersone:2},
+      {id:206,nome:"Pallet. DX",tipo:"piazzale_mid",style:{color:"#3b0764",stroke:"#a855f7",tc:"#c4b5fd"},maxPersone:2},
+      {id:4,nome:"Nobilfrut S.r.l.",tipo:"bot_sx",maxPersone:1},{id:5,nome:"Fruval S.r.l.",tipo:"bot_sx",maxPersone:1},{id:6,nome:"Paganini",tipo:"bot_sx",maxPersone:1},
+      {id:10,nome:"Fruval (10)",tipo:"bot_sx",maxPersone:1},{id:11,nome:"C.A.P.O. S.c.a.",tipo:"bot_sx",maxPersone:1},{id:12,nome:"SOM Treviso (12)",tipo:"bot_sx",maxPersone:1},
+      {id:13,nome:"Sattin & Camatta",tipo:"bot_dx",maxPersone:1},{id:14,nome:"Eredi Pezzato",tipo:"bot_dx",maxPersone:1},{id:15,nome:"Sattin & Cam.(15)",tipo:"bot_dx",maxPersone:1},
+      {id:16,nome:"Benzon & Volpato",tipo:"bot_dx",maxPersone:1},{id:17,nome:"Boscolo Frutta",tipo:"bot_dx",maxPersone:1},{id:18,nome:"Agricola Lusia (18)",tipo:"bot_dx",maxPersone:1},
+      {id:201,nome:"Piazzale Rosso",tipo:"piazzale_lat",pos:"left",style:{color:"#7f1d1d",stroke:"#ef4444",tc:"#fca5a5"},maxPersone:3},
+      {id:202,nome:"Piazzale Blu",tipo:"piazzale_lat",pos:"right",style:{color:"#1e3a5f",stroke:"#3b82f6",tc:"#93c5fd"},maxPersone:3},
+    ];
+    const INIT_EMP = [
+      {id:1,nome:"Marco Rossi",mansione:"mag"},{id:2,nome:"Giulia Bianchi",mansione:"mul"},{id:3,nome:"Luca Ferrari",mansione:"car"},
+      {id:4,nome:"Sara Esposito",mansione:"pal"},{id:5,nome:"Antonio Ricci",mansione:"mag"},{id:6,nome:"Elena Conti",mansione:"mul"},
+      {id:7,nome:"Roberto Mancini",mansione:"car"},{id:8,nome:"Francesca Gallo",mansione:"pal"},
+    ];
+    function daysInMonth(y,m){return new Date(y,m+1,0).getDate();}
+    function dStr(y,m,d){return`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;} 
+    const C = {bg:"#070b12",card:"#0e1525",border:"#1a2540",text:"#e2e8f0",muted:"#475569",dim:"#1e2d45"};
+    const SI={width:"100%",background:C.bg,border:`1px solid ${C.border}`,borderRadius:9,padding:"10px 12px",color:C.text,fontSize:14,boxSizing:"border-box"};
+    const LB={display:"block",marginBottom:5,fontSize:12,color:C.muted,fontWeight:600};
+    function App() {
+      const [zones, setZones] = useState(INIT_ZONES);
+      const [employees, setEmployees] = useState(INIT_EMP);
+      const [assignments, setAssignments] = useState({});
+      const [slotAss, setSlotAss] = useState({});
+      const [leaves, setLeaves] = useState([]);
+      const [selected, setSelected] = useState(null);
+      const [turnoView, setTurnoView] = useState("MI");
+      const [tab, setTab] = useState("mappa");
+      const [aiOpen, setAiOpen] = useState(false);
+      const [aiMessages, setAiMessages] = useState([{role:"assistant",text:"Ciao! 👋"}]);
+      const [aiInput, setAiInput] = useState("");
+      const [aiLoading, setAiLoading] = useState(false);
+      const [isListening, setIsListening] = useState(false);
+      const [editZoneId, setEditZoneId] = useState(null);
+      const [editZoneName, setEditZoneName] = useState("");
+      const [showAddEmp, setShowAddEmp] = useState(false);
+      const [newEmp, setNewEmp] = useState({nome:"",mansione:"mag"});
+      const [editEmpId, setEditEmpId] = useState(null);
+      const [editEmpData, setEditEmpData] = useState({});
+      const [notifications, setNotifications] = useState([]);
+      const [calYear, setCalYear] = useState(new Date().getFullYear());
+      const [calMonth, setCalMonth] = useState(new Date().getMonth());
+      const [showLeaveModal, setShowLeaveModal] = useState(false);
+      const [leaveForm, setLeaveForm] = useState({empId:"",type:"ferie",from:"",to:""});
+      const chatRef = useRef(null);
+      useEffect(()=>{ if(chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight; },[aiMessages]);
+      const getAss = (zid,t) => assignments[zid]?.[t] || [];
+      const totalAss = (zid) => new Set(Object.values(assignments[zid]||{}).flat()).size;
+      const assign = (zid,t,eid) => setAssignments(a=>{ const p=a[zid]?.[t]||[]; if(p.includes(eid))return a; return{...a,[zid]:{...a[zid],[t]:[...p,eid]}}; });
+      const unassign = (zid,t,eid) => setAssignments(a=>({...a,[zid]:{...a[zid],[t]:(a[zid]?.[t]||[]).filter(x=>x!==eid)}}));
+      const getSlot = (zid,k) => slotAss[zid]?.[k] || [];
+      const assSlot = (zid,k,eid) => setSlotAss(a=>{ const p=a[zid]?.[k]||[]; if(p.includes(eid))return a; return{...a,[zid]:{...a[zid],[k]:[...p,eid]}}; });
+      const unSlot = (zid,k,eid) => setSlotAss(a=>({...a,[zid]:{...a[zid],[k]:(a[zid]?.[k]||[]).filter(x=>x!==eid)}}));
+      const markAbsent = (empId,zoneId,turno) => {
+        const emp=employees.find(e=>e.id===empId);
+        const zone=zones.find(z=>z.id===zoneId);
+        setNotifications(n=>[{id:Date.now(),empNome:emp?.nome,zoneNome:zone?.nome,turno,time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})},...n.slice(0,29)]);
+        unassign(zoneId,turno,empId);
+      };
+      const getLeaveDay = (empId,ds) => leaves.filter(l=>l.empId===empId&&l.from<=ds&&l.to>=ds);
+      const addLeave = () => {
+        if(!leaveForm.empId||!leaveForm.from||!leaveForm.to)return;
+        setLeaves(l=>[...l,{...leaveForm,id:Date.now(),empId:parseInt(leaveForm.empId)}]);
+        setLeaveForm({empId:"",type:"ferie",from:"",to:""});
+        setShowLeaveModal(false);
+      };
+      const saveZoneName = () => {
+        if(editZoneName.trim()) setZones(zs=>zs.map(z=>z.id===editZoneId?{...z,nome:editZoneName.trim()}:z));
+        setEditZoneId(null);
+      };
+      const addEmployee = () => {
+        if(!newEmp.nome.trim())return;
+        setEmployees(e=>[...e,{id:Date.now(),nome:newEmp.nome.trim(),mansione:newEmp.mansione}]);
+        setNewEmp({nome:"",mansione:"mag"}); 
+        setShowAddEmp(false);
+      };
+      const deleteEmployee = (id) => {
+        setEmployees(e=>e.filter(x=>x.id!==id));
+        setAssignments(a=>{ const n={...a}; Object.keys(n).forEach(z=>{ Object.keys(n[z]||{}).forEach(t=>{ n[z][t]=(n[z][t]||[]).filter(x=>x!==id); }); }); return n; });
+      };
+      const saveEditEmp = () => { 
+        setEmployees(e=>e.map(x=>x.id===editEmpId?{...x,...editEmpData}:x)); 
+        setEditEmpId(null); 
+      };
+      const saveData = () => {
+        const data = { zones, employees, assignments, slotAss, leaves, notifications };
+        localStorage.setItem("mercato-data", JSON.stringify(data));
+        alert("✅ Dati salvati!");
+      };
+      const loadData = () => {
+        const data = localStorage.getItem("mercato-data");
+        if(data) {
+          const obj = JSON.parse(data);
+          setZones(obj.zones); setEmployees(obj.employees); setAssignments(obj.assignments);
+          setSlotAss(obj.slotAss); setLeaves(obj.leaves); setNotifications(obj.notifications);
+          alert("✅ Dati caricati!");
+        }
+      };
+      const sharePersonale = () => {
+        let text = `📊 PERSONALE PRESENTE\n\n`;
+        zones.forEach(z=>{ const presenti = getAss(z.id, turnoView).length; text += `${z.nome}: ${presenti}/${z.maxPersone}\n`; });
+        const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        window.open(url, "_blank");
+      };
+      const topSxZones = zones.filter(z=>z.tipo==="top_sx");
+      const topDxZones = zones.filter(z=>z.tipo==="top_dx");
+      const centroZones = zones.filter(z=>z.tipo==="centro");
+      const midZones = zones.filter(z=>z.tipo==="piazzale_mid");
+      const botSxZones = zones.filter(z=>z.tipo==="bot_sx");
+      const botDxZones = zones.filter(z=>z.tipo==="bot_dx");
+      const latLeft = zones.find(z=>z.tipo==="piazzale_lat"&&z.pos==="left");
+      const latRight = zones.find(z=>z.tipo==="piazzale_lat"&&z.pos==="right");
+      const bianco = zones.find(z=>z.id===203);
+      const standBianco = zones.filter(z=>z.tipo==="stand_bianco");
+      const tv = TURNI[turnoView];
+      const zone = zones.find(z=>z.id===selected);
+      return React.createElement("div", {style:{fontFamily:"'DM Sans','Segoe UI',sans-serif",background:C.bg,minHeight:"100vh",color:C.text,display:"flex",flexDirection:"column"}},
+        React.createElement("div", {style:{background:"linear-gradient(90deg,#0c1628,#0a1020)",borderBottom:`1px solid ${C.border}`,padding:"0 14px",position:"sticky",top:0,zIndex:50}},
+          React.createElement("div", {style:{display:"flex",alignItems:"center",gap:10,height:52}},
+            React.createElement("span", {style:{fontSize:24}}, "🍊"),
+            React.createElement("div", {style:{flex:1}},
+              React.createElement("div", {style:{fontWeight:900,fontSize:13}}, "Mercato Ortofrutticolo"),
+              React.createElement("div", {style:{fontSize:10,color:C.muted}}, "Treviso")
+            ),
+            React.createElement("button", {onClick:sharePersonale,style:{background:"#10b98120",border:"none",color:"#10b981",borderRadius:9,padding:"7px 10px",fontWeight:700,cursor:"pointer"}}, "📤"),
+            React.createElement("button", {onClick:saveData,style:{background:"#7c3aed20",border:"none",color:"#7c3aed",borderRadius:9,padding:"7px 10px",fontWeight:700,cursor:"pointer"}}, "💾"),
+            React.createElement("button", {onClick:()=>setAiOpen(o=>!o),style:{background:aiOpen?"linear-gradient(135deg,#7c3aed,#4f46e5)":"#1a2540",border:"none",color:aiOpen?"#fff":"#64748b",borderRadius:9,padding:"7px 12px",fontWeight:800,cursor:"pointer"}}, "🤖")
+          ),
+          React.createElement("div", {style:{display:"flex",gap:2,paddingBottom:8}},
+            [["mappa","🗺️","Mappa"],["operatori","👷","Operatori"],["calendario","📅","Cal"],["notifiche","🔔",`${notifications.length}`]].map(([t,ic,lb])=>
+              React.createElement("button", {key:t,onClick:()=>setTab(t),style:{flex:1,padding:"7px 4px",borderRadius:8,border:"none",cursor:"pointer",fontSize:10,fontWeight:700,background:tab===t?"linear-gradient(135deg,#f59e0b,#f97316)":"transparent",color:tab===t?"#0b0f1a":t==="notifiche"&&notifications.length>0?"#ef4444":C.muted}}, `${ic} ${lb}`)
+            )
+          )
+        ),
+        React.createElement("div", {style:{flex:1,display:"flex",overflow:"hidden"}},
+          React.createElement("div", {style:{flex:1,overflowY:"auto",padding:"12px 14px"}},
+            tab==="mappa"&&React.createElement("div", null,
+              React.createElement("div", {style:{display:"flex",gap:6,marginBottom:12,overflowX:"auto"}},
+                Object.entries(TURNI).map(([k,v])=>
+                  React.createElement("button", {key:k,onClick:()=>setTurnoView(k),style:{padding:"8px 12px",borderRadius:10,fontSize:11,fontWeight:800,cursor:"pointer",flexShrink:0,border:`2px solid ${turnoView===k?v.color:C.border}`,background:turnoView===k?v.bg:"transparent",color:turnoView===k?v.color:C.muted}}, `${v.icon} ${v.start}`)
+                )
+              ),
+              React.createElement("div", {style:{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:12}},
+                zone && React.createElement("div", {style:{background:C.card,border:`1px solid ${C.border}`,borderRadius:16,padding:16,marginTop:12}},
+                  React.createElement("div", {style:{display:"flex",alignItems:"center",gap:10,marginBottom:14}},
+                    React.createElement("span", {style:{fontWeight:900,fontSize:16}}, zone.nome),
+                    React.createElement("div", {style:{display:"flex",alignItems:"center",gap:4,background:C.bg,borderRadius:8,padding:"4px 6px",border:`1px solid #10b981`}},
+                      React.createElement("button", {onClick:()=>setZones(zs=>zs.map(z=>z.id===zone.id?{...z,maxPersone:Math.max(0,z.maxPersone-1)}:z)),disabled:zone.maxPersone===0,style:{background:zone.maxPersone===0?"#4b5563":"#ef4444",border:"none",color:"#fff",cursor:"pointer",borderRadius:4,padding:"2px 6px",fontSize:10,fontWeight:800}}, "−"),
+                      React.createElement("span", {style:{color:"#10b981",fontWeight:700,fontSize:12,minWidth:30,textAlign:"center"}}, zone.maxPersone),
+                      React.createElement("button", {onClick:()=>setZones(zs=>zs.map(z=>z.id===zone.id?{...z,maxPersone:Math.min(20,z.maxPersone+1)}:z)),disabled:zone.maxPersone===20,style:{background:zone.maxPersone===20?"#4b5563":"#10b981",border:"none",color:"#fff",cursor:"pointer",borderRadius:4,padding:"2px 6px",fontSize:10,fontWeight:800}}, "+")
+                    ),
+                    React.createElement("button", {onClick:()=>setSelected(null),style:{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:22}}, "×")
+                  ),
+                  React.createElement("div", {style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:8}},
+                    Object.entries(TURNI).map(([tk,tv2])=>{const list=getAss(zone.id,tk);const presenti=list.length;const max=zone.maxPersone;return React.createElement("div", {key:tk,style:{background:C.bg,border:`1px solid ${tv2.color}25`,borderRadius:10,padding:10}},
+                      React.createElement("div", {style:{fontSize:11,fontWeight:800,color:tv2.color,marginBottom:6,display:"flex",alignItems:"center",justifyContent:"space-between"}},
+                        React.createElement("span", null, tv2.icon),
+                        React.createElement("div", {style:{display:"flex",alignItems:"center",gap:4}},
+                          React.createElement("button", {onClick:()=>{if(presenti>0){const eid=list[presenti-1];unassign(zone.id,tk,eid);}},disabled:presenti===0,style:{background:presenti===0?"#4b5563":"#ef4444",border:"none",color:"#fff",cursor:"pointer",borderRadius:4,padding:"2px 6px",fontSize:10,fontWeight:800}}, "−"),
+                          React.createElement("span", {style:{background:tv2.bg,color:tv2.color,borderRadius:4,padding:"1px 8px",fontSize:10,fontWeight:700}}, `${presenti}/${max}`),
+                          React.createElement("button", {onClick:()=>{if(presenti<max&&employees.length>0){const available=employees.filter(e=>!getAss(zone.id,tk).includes(e.id));if(available.length>0)assign(zone.id,tk,available[0].id);}},disabled:presenti>=max,style:{background:presenti>=max?"#4b5563":"#10b981",border:"none",color:"#fff",cursor:"pointer",borderRadius:4,padding:"2px 6px",fontSize:10,fontWeight:800}}, "+")
+                        )
+                      ),
+                      list.map(eid=>{const e=employees.find(x=>x.id===eid);if(!e)return null;const m=MANSIONI[e.mansione];return React.createElement("div", {key:eid,style:{display:"flex",alignItems:"center",gap:6,marginBottom:4,background:C.card,borderRadius:7,padding:"5px 8px"}},
+                        React.createElement("span", null, m?.icon),
+                        React.createElement("div", {style:{flex:1}},
+                          React.createElement("div", {style:{fontSize:12,fontWeight:700}}, e.nome)
+                        ),
+                        React.createElement("button", {onClick:()=>unassign(zone.id,tk,eid),style:{background:"none",border:"none",color:C.muted,cursor:"pointer",fontSize:15}}, "×")
+                      );})
+                    );})
+                  )
+                )
+              )
+            ),
+            tab==="operatori"&&React.createElement("div", null,
+              React.createElement("div", {style:{display:"flex",justifyContent:"space-between",marginBottom:12}},
+                React.createElement("div", {style:{fontWeight:900}}, `👷 ${employees.length}`),
+                React.createElement("button", {onClick:()=>setShowAddEmp(o=>!o),style:{background:"linear-gradient(135deg,#f59e0b,#f97316)",border:"none",color:"#0b0f1a",borderRadius:9,padding:"8px 14px",fontWeight:800,cursor:"pointer"}}, "+")
+              ),
+              showAddEmp&&React.createElement("div", {style:{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:14,marginBottom:12}},
+                React.createElement("input", {value:newEmp.nome,onChange:e=>setNewEmp(n=>({...n,nome:e.target.value})),placeholder:"Nome",style:SI}),
+                React.createElement("select", {value:newEmp.mansione,onChange:e=>setNewEmp(n=>({...n,mansione:e.target.value})),style:{...SI,marginTop:8}},
+                  Object.entries(MANSIONI).map(([k,v])=>React.createElement("option", {key:k,value:k}, `${v.icon} ${v.label}`))
+                ),
+                React.createElement("button", {onClick:addEmployee,style:{width:"100%",background:"linear-gradient(135deg,#7c3aed,#4f46e5)",border:"none",color:"#fff",borderRadius:9,padding:"10px",fontWeight:700,cursor:"pointer",marginTop:8}}, "✓")
+              ),
+              employees.map(emp=>{const m=MANSIONI[emp.mansione];return React.createElement("div", {key:emp.id,style:{background:C.card,border:`1px solid ${m?.color}25`,borderRadius:12,padding:"12px 14px",marginBottom:8}},
+                React.createElement("div", {style:{display:"flex",alignItems:"center",gap:10}},
+                  React.createElement("div", {style:{width:40,height:40,borderRadius:10,background:`hsl(${emp.id*61%360},45%,30%)`,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,color:"#fff"}}, emp.nome[0]),
+                  React.createElement("div", {style:{flex:1}},
+                    React.createElement("div", {style:{fontSize:14,fontWeight:700}}, emp.nome),
+                    React.createElement("div", {style:{fontSize:11,color:C.muted}}, `${m?.icon} ${m?.label}`)
+                  ),
+                  React.createElement("button", {onClick:()=>{if(window.confirm(`Eliminare ${emp.nome}?`))deleteEmployee(emp.id);},style:{background:"#ef444415",border:"none",color:"#ef4444",borderRadius:8,padding:"8px 10px",cursor:"pointer"}}, "🗑")
+                )
+              );})
+            ),
+            tab==="calendario"&&React.createElement("div", null, React.createElement("div", {style:{fontWeight:900,marginBottom:12}}, "📅 Calendario")),
+            tab==="notifiche"&&React.createElement("div", null, React.createElement("div", {style:{fontWeight:900}}, "🔔 Avvisi"))
+          )
+        )
+      );
+    }
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
